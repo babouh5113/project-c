@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestion des salles de réunion</title>
+<style>
+:root{
+  --bg:#f4f6fb; --card:#ffffff; --ink:#1b2437; --muted:#69738a; --line:#e3e7f0;
+  --brand:#2447c5; --brand-ink:#ffffff; --ok:#1c8a5a; --warn:#b7791f; --err:#c0392b;
+  --track:#eef1f8; --block:#2447c5; --shadow:0 1px 3px rgba(20,30,60,.08);
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0f1420;--card:#171e2e;--ink:#e8ecf6;--muted:#97a1b8;--line:#263049;
+        --brand:#6b8cff;--brand-ink:#0f1420;--ok:#4cc38a;--warn:#e0a84a;--err:#ff7b6b;
+        --track:#1e2740;--block:#6b8cff;--shadow:none;}
+}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;font-weight:650}
+header small{color:var(--muted)}
+nav{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+nav button{border:0;background:none;color:var(--muted);padding:8px 12px;border-radius:8px;font:inherit;cursor:pointer}
+nav button:hover{background:var(--track)}
+nav button.on{background:var(--brand);color:var(--brand-ink);font-weight:600}
+main{max-width:1100px;margin:0 auto;padding:20px 16px 60px}
+section{display:none} section.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;box-shadow:var(--shadow);margin-bottom:18px}
+.card h2{margin:0 0 12px;font-size:16px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:3px}
+input,select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;border-radius:8px;font:inherit;cursor:pointer}
+.btn:hover{background:var(--track)}
+.btn.primary{background:var(--brand);color:var(--brand-ink);border-color:var(--brand);font-weight:600}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.danger{color:var(--err)}
+.btn.sm{padding:4px 9px;font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#apercu{margin:12px 0 0;padding:10px 12px;border-radius:8px;background:var(--track);font-size:14px;min-height:42px}
+#apercu.err{color:var(--err)} #apercu.ok{color:var(--ok)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.03em}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto}
+.badge{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;background:var(--track)}
+.badge.ok{color:var(--ok)} .badge.off{color:var(--err)}
+tr.off td{opacity:.55}
+.empty{color:var(--muted);padding:14px 0;text-align:center}
+.kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin-bottom:18px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi b{display:block;font-size:24px;font-variant-numeric:tabular-nums}
+.kpi span{color:var(--muted);font-size:13px}
+.bar{display:flex;align-items:center;gap:10px;margin:7px 0}
+.bar .n{width:90px;flex:none}
+.bar .t{flex:1;background:var(--track);border-radius:6px;height:18px;overflow:hidden}
+.bar .t i{display:block;height:100%;background:var(--brand);border-radius:6px}
+.bar .v{width:110px;text-align:right;flex:none;font-variant-numeric:tabular-nums}
+.two{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.plan .axis,.plan .line{display:flex;align-items:center}
+.plan .rname{width:110px;flex:none;font-weight:600;font-size:14px}
+.plan .rname small{display:block;color:var(--muted);font-weight:400;font-size:12px}
+.plan .track{position:relative;flex:1;height:38px;background:var(--track);border-radius:8px;margin:6px 0;
+  background-image:linear-gradient(to right,var(--line) 1px,transparent 1px);background-size:calc(100%/var(--hours)) 100%}
+.plan .axis .scale{position:relative;flex:1;height:18px;font-size:11px;color:var(--muted)}
+.plan .axis .scale span{position:absolute;transform:translateX(-50%)}
+.blk{position:absolute;top:4px;bottom:4px;background:var(--block);color:var(--brand-ink);border-radius:6px;padding:2px 7px;
+  font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer}
+.libre{color:var(--muted);font-size:13px;margin:0 0 8px 110px}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:18px;max-width:94vw}
+dialog::backdrop{background:rgba(10,15,30,.55)}
+pre#facture-pre{margin:0 0 14px;font:13px/1.45 ui-monospace,Consolas,monospace;white-space:pre}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);padding:10px 16px;border-radius:10px;background:var(--ink);
+  color:var(--bg);font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:92vw;z-index:10}
+#toast.show{opacity:1} #toast.err{background:var(--err);color:#fff}
+.hint{color:var(--muted);font-size:13px;margin:8px 0 0}
+@media print{
+  body *{visibility:hidden}
+  #facture-pre,#facture-pre *{visibility:visible}
+  #facture-pre{position:absolute;left:0;top:0}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>🏢 Gestion des salles de réunion <small>· réservations &amp; facturation</small></h1>
+  <nav id="tabs">
+    <button data-tab="reservations" class="on">Réservations</button>
+    <button data-tab="planning">Planning</button>
+    <button data-tab="salles">Salles &amp; tarifs</button>
+    <button data-tab="stats">Statistiques</button>
+    <button data-tab="donnees">Données</button>
+  </nav>
+</header>
+
+<main>
+<!-- ============ RÉSERVATIONS ============ -->
+<section id="tab-reservations" class="on">
+  <div class="card">
+    <h2 id="form-titre">Nouvelle réservation</h2>
+    <form id="form" autocomplete="off">
+      <div class="grid">
+        <div><label for="f-client">Client</label><input id="f-client" required placeholder="Nom du client"></div>
+        <div><label for="f-salle">Salle</label><select id="f-salle"></select></div>
+        <div><label for="f-date">Date</label><input id="f-date" type="date" required></div>
+        <div><label for="f-debut">Début</label><input id="f-debut" type="time" value="09:00" required></div>
+        <div><label for="f-fin">Fin</label><input id="f-fin" type="time" value="10:00" required></div>
+        <div><label for="f-pers">Personnes</label><input id="f-pers" type="number" min="1" value="2" required></div>
+      </div>
+      <div id="apercu" aria-live="polite"></div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn primary" type="submit" id="f-submit">Réserver</button>
+        <button class="btn" type="button" id="f-cancel" hidden>Annuler la modification</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Réservations</h2>
+    <div class="grid" style="margin-bottom:12px">
+      <div><label for="q">Recherche (client)</label><input id="q" placeholder="Rechercher…"></div>
+      <div><label for="qs">Salle</label><select id="qs"></select></div>
+      <div><label for="qt">Statut</label>
+        <select id="qt"><option value="active">Confirmées</option><option value="annulée">Annulées</option><option value="all">Toutes</option></select></div>
+    </div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>#</th><th>Date</th><th>Horaire</th><th>Client</th><th>Salle</th><th class="num">Pers.</th><th class="num">Montant HT</th><th>Statut</th><th></th></tr></thead>
+      <tbody id="liste"></tbody>
+    </table></div>
+  </div>
+</section>
+
+<!-- ============ PLANNING ============ -->
+<section id="tab-planning">
+  <div class="card">
+    <h2>Planning du jour</h2>
+    <div class="row" style="margin-bottom:14px">
+      <div><label for="p-date">Date</label><input id="p-date" type="date"></div>
+      <button class="btn sm" id="p-prev" style="margin-top:18px">◀ Veille</button>
+      <button class="btn sm" id="p-next" style="margin-top:18px">Lendemain ▶</button>
+    </div>
+    <div class="plan" id="plan"></div>
+    <p class="hint">Cliquez sur un bloc pour modifier la réservation. Les créneaux libres sont listés sous chaque salle.</p>
+  </div>
+</section>
+
+<!-- ============ SALLES ============ -->
+<section id="tab-salles">
+  <div class="card">
+    <h2>Salles et tarifs</h2>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Salle</th><th class="num">Capacité</th><th class="num">Tarif horaire</th><th>Équipements</th><th></th></tr></thead>
+      <tbody id="salles"></tbody>
+    </table></div>
+    <h2 style="margin-top:20px">Ajouter une salle</h2>
+    <form id="form-salle" class="grid" autocomplete="off">
+      <div><label>Nom</label><input id="s-nom" required></div>
+      <div><label>Capacité</label><input id="s-cap" type="number" min="1" required></div>
+      <div><label>Tarif horaire</label><input id="s-tarif" type="number" min="0" step="0.5" required></div>
+      <div><label>Équipements</label><input id="s-eq" placeholder="Wi-Fi, écran…"></div>
+      <div style="align-self:end"><button class="btn primary" type="submit">Ajouter</button></div>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Paramètres généraux</h2>
+    <div class="grid">
+      <div><label>Devise</label><input id="c-devise"></div>
+      <div><label>TVA (%)</label><input id="c-tva" type="number" min="0" step="0.5"></div>
+      <div><label>Ouverture</label><input id="c-ouv" type="time"></div>
+      <div><label>Fermeture</label><input id="c-fer" type="time"></div>
+    </div>
+    <h2 style="margin-top:20px">Remises selon la durée</h2>
+    <div id="remises"></div>
+    <button class="btn sm" id="r-add" style="margin-top:8px">+ Ajouter un palier</button>
+    <p class="hint">Les tarifs et paramètres sont sauvegardés automatiquement.</p>
+  </div>
+</section>
+
+<!-- ============ STATS ============ -->
+<section id="tab-stats">
+  <div class="kpis" id="kpis"></div>
+  <div class="two">
+    <div class="card"><h2>Chiffre d'affaires HT par salle</h2><div id="st-ca"></div></div>
+    <div class="card"><h2>Réservations par mois</h2><div id="st-mois"></div></div>
+    <div class="card"><h2>Salles les plus populaires</h2><div id="st-pop"></div></div>
+    <div class="card"><h2>Taux d'occupation</h2><div id="st-occ"></div>
+      <p class="hint">Heures réservées / heures d'ouverture, sur les jours ayant au moins une réservation.</p></div>
+  </div>
+</section>
+
+<!-- ============ DONNÉES ============ -->
+<section id="tab-donnees">
+  <div class="card">
+    <h2>Sauvegarde des données</h2>
+    <p>Toutes les modifications sont enregistrées automatiquement dans ce navigateur. Vous pouvez aussi exporter un fichier de sauvegarde.</p>
+    <div class="row">
+      <button class="btn primary" id="d-export">Exporter (JSON)</button>
+      <button class="btn" id="d-csv">Exporter (CSV)</button>
+      <label class="btn" style="margin:0">Importer (JSON)<input id="d-import" type="file" accept=".json,application/json" hidden></label>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Démonstration</h2>
+    <div class="row">
+      <button class="btn" id="d-demo">Ajouter des réservations de démonstration</button>
+      <button class="btn danger" id="d-reset">Tout effacer</button>
+    </div>
+  </div>
+</section>
+</main>
+
+<dialog id="dlg">
+  <pre id="facture-pre"></pre>
+  <div class="row">
+    <button class="btn primary" id="fa-dl">Télécharger (.txt)</button>
+    <button class="btn" id="fa-print">Imprimer</button>
+    <button class="btn" id="fa-close">Fermer</button>
+  </div>
+</dialog>
+<div id="toast" role="status"></div>
+
+<script>
+"use strict";
+/* ===================== ÉTAT ET PERSISTANCE ===================== */
+const KEY = "gestion_salles_v1";
+const DEFAUT = {
+  config: {
+    devise: "TND", tva: 0.19, ouverture: "08:00", fermeture: "20:00",
+    remises: [{heures_min: 4, pourcentage: 10}, {heures_min: 8, pourcentage: 15}],
+    salles: [
+      {nom: "Alpha", capacite: 6,  tarif_horaire: 20, equipements: "Wi-Fi, Écran TV"},
+      {nom: "Beta",  capacite: 12, tarif_horaire: 35, equipements: "Wi-Fi, Vidéoprojecteur, Tableau blanc"},
+      {nom: "Gamma", capacite: 30, tarif_horaire: 70, equipements: "Wi-Fi, Vidéoprojecteur, Sonorisation, Visioconférence"}
+    ]
+  },
+  reservations: [], prochain_id: 1
+};
+function charger() {                       // chargement au démarrage
+  try {
+    const o = JSON.parse(localStorage.getItem(KEY));
+    if (o && o.config && Array.isArray(o.reservations) && Array.isArray(o.config.salles)) return o;
+  } catch (e) {}
+  return structuredClone(DEFAUT);
+}
+let state = charger();
+function sauver() {                        // sauvegarde automatique après chaque modification
+  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch (e) { toast("Sauvegarde locale impossible dans ce navigateur", true); }
+}
+
+/* ===================== UTILITAIRES ===================== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const toMin = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+const fmt = m => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+const round2 = x => Math.round(x * 100) / 100;
+const money = x => x.toFixed(2) + " " + state.config.devise;
+const dureeTxt = m => (m % 60 ? Math.floor(m / 60) + "h" + String(m % 60).padStart(2, "0") : m / 60 + "h");
+const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const addDays = (iso, n) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const salle = nom => state.config.salles.find(s => s.nom.toLowerCase() === String(nom).trim().toLowerCase());
+const actives = () => state.reservations.filter(r => r.statut === "confirmée");
+let toastTimer;
+function toast(msg, err) {
+  const t = $("#toast"); t.textContent = msg; t.className = "show" + (err ? " err" : "");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = "", 3500);
+}
+function telecharger(nom, texte, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([texte], {type: type || "text/plain;charset=utf-8"}));
+  a.download = nom; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ===================== TARIFS ===================== */
+function remise(minutes) {
+  let taux = 0;
+  for (const r of state.config.remises) if (minutes >= r.heures_min * 60 && r.pourcentage > taux) taux = r.pourcentage;
+  return taux;
+}
+// coût = tarif_horaire × durée, moins la remise de durée éventuelle (HT)
+function cout(s, minutes) { return round2(s.tarif_horaire * minutes / 60 * (1 - remise(minutes) / 100)); }
+
+/* ===================== RÉSERVATION ===================== */
+function conflit(nomSalle, date, a, b, ignorerId) {
+  return actives().find(r => r.id !== ignorerId && r.salle === nomSalle && r.date === date
+    && toMin(r.heure_debut) < b && a < toMin(r.heure_fin));
+}
+function verifier(d, ignorerId) {         // renvoie un message d'erreur ou null
+  const c = state.config;
+  if (!d.nom_client) return "Le nom du client est obligatoire";
+  const s = salle(d.salle); if (!s) return "Choisissez une salle";
+  if (!d.date) return "Choisissez une date";
+  if (!d.heure_debut || !d.heure_fin) return "Choisissez les heures de début et de fin";
+  const a = toMin(d.heure_debut), b = toMin(d.heure_fin);
+  if (b <= a) return "L'heure de fin doit être après l'heure de début";
+  if (a < toMin(c.ouverture) || b > toMin(c.fermeture)) return `Hors horaires d'ouverture (${c.ouverture}–${c.fermeture})`;
+  if (!(d.nombre_personnes > 0)) return "Le nombre de personnes doit être positif";
+  if (d.nombre_personnes > s.capacite) return `Capacité insuffisante : ${s.nom} accueille ${s.capacite} personnes maximum`;
+  const x = conflit(s.nom, d.date, a, b, ignorerId);
+  if (x) return `${s.nom} est déjà réservée sur ce créneau (#${x.id} · ${x.nom_client} · ${x.heure_debut}–${x.heure_fin})`;
+  return null;
+}
+function enregistrer(d, id) {              // crée ou modifie ; suppose verifier() == null
+  const s = salle(d.salle), tarif = cout(s, toMin(d.heure_fin) - toMin(d.heure_debut));
+  if (id) { Object.assign(state.reservations.find(r => r.id === id), d, {salle: s.nom, tarif}); return id; }
+  const r = {id: state.prochain_id++, ...d, salle: s.nom, tarif, statut: "confirmée"};
+  state.reservations.push(r); return r.id;
+}
+
+/* ===================== FACTURE ===================== */
+function texteFacture(r) {
+  const s = salle(r.salle) || {tarif_horaire: 0};
+  const min = toMin(r.heure_fin) - toMin(r.heure_debut), ht = r.tarif;
+  const tva = round2(ht * state.config.tva), ttc = round2(ht + tva), rem = remise(min), d = state.config.devise;
+  const l = (a, b) => a.padEnd(21) + ": " + b;
+  return [
+    "=".repeat(46), `  FACTURE N° F-${String(r.id).padStart(5, "0")}`, `  Émise le : ${today()}`, "=".repeat(46),
+    `Client   : ${r.nom_client}`, `Salle    : ${r.salle}`, `Date     : ${r.date} (${r.heure_debut} - ${r.heure_fin})`,
+    `Durée    : ${dureeTxt(min)}`, `Personnes: ${r.nombre_personnes}`, "-".repeat(46),
+    l("Tarif horaire", s.tarif_horaire.toFixed(2).padStart(10) + " " + d),
+    ...(rem ? [l("Remise durée", String(rem).padStart(9) + " %")] : []),
+    l("Montant HT", ht.toFixed(2).padStart(10) + " " + d),
+    l(`TVA (${Math.round(state.config.tva * 100)} %)`, tva.toFixed(2).padStart(10) + " " + d),
+    l("MONTANT TTC", ttc.toFixed(2).padStart(10) + " " + d), "=".repeat(46)
+  ].join("\n") + "\n";
+}
+let factureCourante = null;
+function ouvrirFacture(id) {
+  const r = state.reservations.find(x => x.id === id);
+  if (!r || r.statut !== "confirmée") return toast("Impossible de facturer une réservation annulée", true);
+  factureCourante = r; $("#facture-pre").textContent = texteFacture(r); $("#dlg").showModal();
+}
+
+/* ===================== STATISTIQUES ===================== */
+function stats() {
+  const salles = state.config.salles.map(s => s.nom);
+  const ca = Object.fromEntries(salles.map(n => [n, 0])), nb = {...ca}, mois = {};
+  const minutes = {}, jours = {};
+  for (const r of actives()) {
+    ca[r.salle] = (ca[r.salle] || 0) + r.tarif; nb[r.salle] = (nb[r.salle] || 0) + 1;
+    mois[r.date.slice(0, 7)] = (mois[r.date.slice(0, 7)] || 0) + 1;
+    minutes[r.salle] = (minutes[r.salle] || 0) + toMin(r.heure_fin) - toMin(r.heure_debut);
+    (jours[r.salle] = jours[r.salle] || new Set()).add(r.date);
+  }
+  const ouvert = toMin(state.config.fermeture) - toMin(state.config.ouverture);
+  const occ = Object.fromEntries(Object.keys(nb).map(n => [n, jours[n] ? 100 * minutes[n] / (ouvert * jours[n].size) : 0]));
+  return {ca, nb, mois, occ};
+}
+function barres(donnees, fmtVal) {
+  const e = Object.entries(donnees), max = Math.max(1, ...e.map(x => x[1]));
+  if (!e.length) return '<div class="empty">Aucune donnée</div>';
+  return e.map(([k, v]) => `<div class="bar"><span class="n">${esc(k)}</span><span class="t"><i style="width:${(100 * v / max).toFixed(1)}%"></i></span><span class="v">${fmtVal(v)}</span></div>`).join("");
+}
+function rendreStats() {
+  const s = stats(), total = Object.values(s.ca).reduce((a, b) => a + b, 0), n = actives().length;
+  $("#kpis").innerHTML = `
+    <div class="kpi"><b>${money(round2(total))}</b><span>Chiffre d'affaires HT</span></div>
+    <div class="kpi"><b>${money(round2(total * (1 + state.config.tva)))}</b><span>Chiffre d'affaires TTC</span></div>
+    <div class="kpi"><b>${n}</b><span>Réservations confirmées</span></div>
+    <div class="kpi"><b>${money(n ? round2(total / n) : 0)}</b><span>Panier moyen HT</span></div>`;
+  $("#st-ca").innerHTML = barres(Object.fromEntries(Object.entries(s.ca).map(([k, v]) => [k, round2(v)])), money);
+  $("#st-mois").innerHTML = barres(Object.fromEntries(Object.entries(s.mois).sort()), v => v + " résa.");
+  const pop = Object.entries(s.nb).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  $("#st-pop").innerHTML = pop.length ? "<table><tbody>" + pop.map(([k, v], i) =>
+    `<tr><td>${i + 1}.</td><td><b>${esc(k)}</b></td><td class="num">${v} réservation(s)</td></tr>`).join("") + "</tbody></table>" : '<div class="empty">Aucune donnée</div>';
+  $("#st-occ").innerHTML = barres(Object.fromEntries(Object.entries(s.occ).map(([k, v]) => [k, round2(v)])), v => v.toFixed(1) + " %");
+}
+
+/* ===================== RENDU : RÉSERVATIONS ===================== */
+let editId = null;
+function remplirSalles() {
+  const opts = state.config.salles.map(s => `<option value="${esc(s.nom)}">${esc(s.nom)} · ${s.capacite} pers. · ${s.tarif_horaire.toFixed(2)} ${esc(state.config.devise)}/h</option>`).join("");
+  const cur = $("#f-salle").value, curq = $("#qs").value;
+  $("#f-salle").innerHTML = opts;
+  $("#qs").innerHTML = '<option value="">Toutes</option>' + state.config.salles.map(s => `<option>${esc(s.nom)}</option>`).join("");
+  if (salle(cur)) $("#f-salle").value = salle(cur).nom;
+  if (salle(curq)) $("#qs").value = salle(curq).nom;
+}
+function lireForm() {
+  return {nom_client: $("#f-client").value.trim(), salle: $("#f-salle").value, date: $("#f-date").value,
+          heure_debut: $("#f-debut").value, heure_fin: $("#f-fin").value, nombre_personnes: parseInt($("#f-pers").value, 10)};
+}
+function apercu() {                         // calcul en direct pendant la saisie
+  const d = lireForm(), box = $("#apercu"), err = verifier(d, editId);
+  if (err === "Le nom du client est obligatoire") { box.className = ""; box.textContent = "Renseignez le client, la salle et le créneau : disponibilité et prix s'affichent ici."; return; }
+  if (err) { box.className = "err"; box.textContent = "⚠ " + err; return; }
+  const s = salle(d.salle), m = toMin(d.heure_fin) - toMin(d.heure_debut), rem = remise(m);
+  box.className = "ok";
+  box.textContent = `✓ Disponible · durée ${dureeTxt(m)} × ${s.tarif_horaire.toFixed(2)} ${state.config.devise}/h` +
+    (rem ? ` − remise ${rem} %` : "") + ` = ${money(cout(s, m))} HT`;
+}
+function resetForm() {
+  editId = null; $("#form").reset(); $("#f-date").value = today(); $("#f-debut").value = "09:00"; $("#f-fin").value = "10:00"; $("#f-pers").value = 2;
+  $("#form-titre").textContent = "Nouvelle réservation"; $("#f-submit").textContent = "Réserver"; $("#f-cancel").hidden = true; apercu();
+}
+function modifierResa(id) {
+  const r = state.reservations.find(x => x.id === id); if (!r || r.statut !== "confirmée") return;
+  editId = id; showTab("reservations");
+  $("#f-client").value = r.nom_client; $("#f-salle").value = r.salle; $("#f-date").value = r.date;
+  $("#f-debut").value = r.heure_debut; $("#f-fin").value = r.heure_fin; $("#f-pers").value = r.nombre_personnes;
+  $("#form-titre").textContent = `Modifier la réservation #${id}`; $("#f-submit").textContent = "Enregistrer";
+  $("#f-cancel").hidden = false; apercu(); window.scrollTo({top: 0, behavior: "smooth"});
+}
+function rendreListe() {
+  const q = $("#q").value.trim().toLowerCase(), qs = $("#qs").value, qt = $("#qt").value;
+  const l = state.reservations
+    .filter(r => (qt === "all" || (qt === "active" ? r.statut === "confirmée" : r.statut === qt)) && (!qs || r.salle === qs) && (!q || r.nom_client.toLowerCase().includes(q)))
+    .sort((a, b) => (a.date + a.heure_debut).localeCompare(b.date + b.heure_debut));
+  $("#liste").innerHTML = l.length ? l.map(r => {
+    const ok = r.statut === "confirmée";
+    return `<tr class="${ok ? "" : "off"}"><td>${r.id}</td><td>${r.date}</td><td>${r.heure_debut}–${r.heure_fin}</td><td>${esc(r.nom_client)}</td>
+      <td>${esc(r.salle)}</td><td class="num">${r.nombre_personnes}</td><td class="num">${money(r.tarif)}</td>
+      <td><span class="badge ${ok ? "ok" : "off"}">${r.statut}</span></td>
+      <td class="row">${ok ? `<button class="btn sm" data-a="facture" data-id="${r.id}">Facture</button>
+        <button class="btn sm" data-a="edit" data-id="${r.id}">Modifier</button>
+        <button class="btn sm danger" data-a="cancel" data-id="${r.id}">Annuler</button>` : ""}</td></tr>`;
+  }).join("") : '<tr><td colspan="9" class="empty">Aucune réservation</td></tr>';
+}
+
+/* ===================== RENDU : PLANNING ===================== */
+function rendrePlanning() {
+  const date = $("#p-date").value || today(), o = toMin(state.config.ouverture), f = toMin(state.config.fermeture), tot = f - o;
+  const heures = Math.max(1, Math.round(tot / 60));
+  let h = `<div class="axis"><div class="rname"></div><div class="scale">`;
+  for (let m = Math.ceil(o / 60) * 60; m <= f; m += 60)
+    h += `<span style="left:${(100 * (m - o) / tot).toFixed(2)}%">${m / 60}h</span>`;
+  h += "</div></div>";
+  for (const s of state.config.salles) {
+    const rs = actives().filter(r => r.salle === s.nom && r.date === date).sort((a, b) => a.heure_debut.localeCompare(b.heure_debut));
+    h += `<div class="line"><div class="rname">${esc(s.nom)}<small>${s.capacite} pers.</small></div>
+      <div class="track" style="--hours:${heures}">` + rs.map(r => {
+        const a = toMin(r.heure_debut), b = toMin(r.heure_fin);
+        return `<div class="blk" data-a="edit" data-id="${r.id}" style="left:${(100 * (a - o) / tot).toFixed(2)}%;width:${(100 * (b - a) / tot).toFixed(2)}%"
+          title="#${r.id} · ${esc(r.nom_client)} · ${r.heure_debut}–${r.heure_fin}">${esc(r.nom_client)}</div>`;
+      }).join("") + "</div></div>";
+    const libres = []; let cur = o;
+    for (const r of rs) { const a = toMin(r.heure_debut); if (a > cur) libres.push(`${fmt(cur)}–${fmt(a)}`); cur = Math.max(cur, toMin(r.heure_fin)); }
+    if (cur < f) libres.push(`${fmt(cur)}–${fmt(f)}`);
+    h += `<p class="libre">Libre : ${libres.length ? libres.join(" · ") : "aucun créneau"}</p>`;
+  }
+  $("#plan").innerHTML = h;
+}
+
+/* ===================== RENDU : SALLES / CONFIG ===================== */
+function rendreSalles() {
+  $("#salles").innerHTML = state.config.salles.map((s, i) => `<tr><td><b>${esc(s.nom)}</b></td>
+    <td class="num"><input type="number" min="1" value="${s.capacite}" data-f="capacite" data-i="${i}" style="width:80px"></td>
+    <td class="num"><input type="number" min="0" step="0.5" value="${s.tarif_horaire}" data-f="tarif_horaire" data-i="${i}" style="width:100px"> ${esc(state.config.devise)}/h</td>
+    <td><input value="${esc(s.equipements)}" data-f="equipements" data-i="${i}"></td>
+    <td><button class="btn sm danger" data-a="delsalle" data-i="${i}">Supprimer</button></td></tr>`).join("");
+  const c = state.config;
+  $("#c-devise").value = c.devise; $("#c-tva").value = round2(c.tva * 100); $("#c-ouv").value = c.ouverture; $("#c-fer").value = c.fermeture;
+  $("#remises").innerHTML = c.remises.map((r, i) => `<div class="row" style="margin-bottom:6px">
+    Dès <input type="number" min="1" value="${r.heures_min}" data-r="heures_min" data-i="${i}" style="width:80px"> h :
+    −<input type="number" min="0" max="100" value="${r.pourcentage}" data-r="pourcentage" data-i="${i}" style="width:80px"> %
+    <button class="btn sm danger" data-a="delremise" data-i="${i}">✕</button></div>`).join("") || '<div class="empty">Aucune remise</div>';
+}
+
+/* ===================== NAVIGATION ET ÉVÉNEMENTS ===================== */
+function showTab(nom) {
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === nom));
+  document.querySelectorAll("main > section").forEach(s => s.classList.toggle("on", s.id === "tab-" + nom));
+  if (nom === "planning") rendrePlanning(); if (nom === "stats") rendreStats();
+}
+function rendreTout() { remplirSalles(); rendreListe(); rendreSalles(); rendrePlanning(); rendreStats(); apercu(); }
+
+$("#tabs").addEventListener("click", e => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); });
+$("#form").addEventListener("input", apercu);
+$("#form").addEventListener("submit", e => {
+  e.preventDefault();
+  const d = lireForm(), err = verifier(d, editId);
+  if (err) return toast(err, true);
+  const modif = editId, id = enregistrer(d, editId);
+  sauver(); resetForm(); rendreTout();
+  toast(modif ? `Réservation #${id} modifiée` : `Réservation #${id} confirmée — ${money(state.reservations.find(r => r.id === id).tarif)} HT`);
+});
+$("#f-cancel").addEventListener("click", resetForm);
+["#q", "#qs", "#qt"].forEach(s => $(s).addEventListener("input", rendreListe));
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-a]"); if (!b) return;
+  const id = Number(b.dataset.id), i = Number(b.dataset.i);
+  switch (b.dataset.a) {
+    case "facture": ouvrirFacture(id); break;
+    case "edit": modifierResa(id); break;
+    case "cancel":
+      if (confirm(`Annuler la réservation #${id} ?`)) {
+        state.reservations.find(r => r.id === id).statut = "annulée"; sauver(); rendreTout(); toast(`Réservation #${id} annulée`);
+      } break;
+    case "delsalle": {
+      const s = state.config.salles[i];
+      if (state.reservations.some(r => r.salle === s.nom)) return toast("Cette salle a des réservations : suppression impossible", true);
+      if (state.config.salles.length === 1) return toast("Il faut au moins une salle", true);
+      state.config.salles.splice(i, 1); sauver(); rendreTout(); break; }
+    case "delremise": state.config.remises.splice(i, 1); sauver(); rendreTout(); break;
+  }
+});
+$("#salles").addEventListener("change", e => {
+  const f = e.target.dataset.f; if (!f) return;
+  const s = state.config.salles[+e.target.dataset.i], v = f === "equipements" ? e.target.value : parseFloat(e.target.value);
+  if (f !== "equipements" && (!(v >= 0) || (f === "capacite" && v < 1))) { toast("Valeur invalide", true); return rendreSalles(); }
+  s[f] = f === "capacite" ? Math.round(v) : v; sauver(); rendreTout(); toast("Tarifs sauvegardés");
+});
+$("#remises").addEventListener("change", e => {
+  const f = e.target.dataset.r; if (!f) return;
+  const v = parseFloat(e.target.value); if (!(v >= 0)) { toast("Valeur invalide", true); return rendreSalles(); }
+  state.config.remises[+e.target.dataset.i][f] = v; sauver(); rendreTout();
+});
+$("#r-add").addEventListener("click", () => { state.config.remises.push({heures_min: 2, pourcentage: 5}); sauver(); rendreSalles(); });
+$("#form-salle").addEventListener("submit", e => {
+  e.preventDefault();
+  const nom = $("#s-nom").value.trim();
+  if (!nom) return toast("Le nom est obligatoire", true);
+  if (salle(nom)) return toast("Cette salle existe déjà", true);
+  state.config.salles.push({nom, capacite: parseInt($("#s-cap").value, 10), tarif_horaire: parseFloat($("#s-tarif").value), equipements: $("#s-eq").value.trim()});
+  sauver(); e.target.reset(); rendreTout(); toast(`Salle ${nom} ajoutée`);
+});
+$("#c-devise").addEventListener("change", e => { state.config.devise = e.target.value.trim() || "TND"; sauver(); rendreTout(); });
+$("#c-tva").addEventListener("change", e => { const v = parseFloat(e.target.value); if (v >= 0) { state.config.tva = v / 100; sauver(); rendreTout(); } });
+$("#c-ouv").addEventListener("change", e => { if (e.target.value && toMin(e.target.value) < toMin(state.config.fermeture)) { state.config.ouverture = e.target.value; sauver(); rendreTout(); } else { toast("Horaires invalides", true); rendreSalles(); } });
+$("#c-fer").addEventListener("change", e => { if (e.target.value && toMin(e.target.value) > toMin(state.config.ouverture)) { state.config.fermeture = e.target.value; sauver(); rendreTout(); } else { toast("Horaires invalides", true); rendreSalles(); } });
+$("#p-date").addEventListener("input", rendrePlanning);
+$("#p-prev").addEventListener("click", () => { $("#p-date").value = addDays($("#p-date").value || today(), -1); rendrePlanning(); });
+$("#p-next").addEventListener("click", () => { $("#p-date").value = addDays($("#p-date").value || today(), 1); rendrePlanning(); });
+
+/* facture */
+$("#fa-close").addEventListener("click", () => $("#dlg").close());
+$("#fa-print").addEventListener("click", () => window.print());
+$("#fa-dl").addEventListener("click", () => factureCourante &&
+  telecharger(`facture_${String(factureCourante.id).padStart(5, "0")}.txt`, texteFacture(factureCourante)));
+
+/* données */
+$("#d-export").addEventListener("click", () => telecharger("reservations.json", JSON.stringify(state, null, 2), "application/json"));
+$("#d-csv").addEventListener("click", () => {
+  const l = ["id;client;salle;date;debut;fin;personnes;tarif;statut"];
+  for (const r of state.reservations) l.push([r.id, `"${r.nom_client.replace(/"/g, "'")}"`, r.salle, r.date, r.heure_debut, r.heure_fin, r.nombre_personnes, r.tarif.toFixed(2), r.statut].join(";"));
+  telecharger("reservations.csv", "\ufeff" + l.join("\n"), "text/csv;charset=utf-8");
+});
+$("#d-import").addEventListener("change", e => {
+  const f = e.target.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const o = JSON.parse(rd.result);
+      if (!o.config || !Array.isArray(o.config.salles) || !Array.isArray(o.reservations) || !o.config.salles.length) throw new Error();
+      o.prochain_id = Math.max(o.prochain_id || 1, ...o.reservations.map(r => r.id + 1), 1);
+      state = o; sauver(); resetForm(); rendreTout(); toast("Données importées");
+    } catch (x) { toast("Fichier invalide", true); }
+  };
+  rd.readAsText(f); e.target.value = "";
+});
+$("#d-demo").addEventListener("click", () => {
+  const t = today(), noms = ["Ali Ben", "Sara Trabelsi", "Startup Nova", "Coworking Hub", "Mehdi K.", "Atelier Digital"];
+  const modeles = [[0,"Alpha","09:00","11:30",4],[0,"Beta","10:00","14:00",9],[0,"Gamma","13:00","17:00",25],[1,"Alpha","08:00","12:00",5],
+                   [1,"Beta","14:00","16:00",8],[2,"Gamma","09:00","18:00",28],[2,"Alpha","15:00","16:30",3],[5,"Beta","09:00","12:00",10],[34,"Alpha","10:00","12:00",4],[35,"Beta","09:00","17:00",12]];
+  let n = 0;
+  modeles.forEach((m, i) => {
+    const d = {nom_client: noms[i % noms.length], salle: m[1], date: addDays(t, m[0]), heure_debut: m[2], heure_fin: m[3], nombre_personnes: m[4]};
+    if (salle(d.salle) && !verifier(d)) { enregistrer(d); n++; }
+  });
+  sauver(); rendreTout(); toast(`${n} réservation(s) de démonstration ajoutée(s)`);
+});
+$("#d-reset").addEventListener("click", () => {
+  if (confirm("Effacer toutes les données (réservations ET tarifs) ?")) { state = structuredClone(DEFAUT); sauver(); resetForm(); rendreTout(); toast("Données effacées"); }
+});
+
+/* démarrage */
+$("#p-date").value = today();
+remplirSalles(); resetForm(); rendreTout();
+</script>
+</body>
+</html>
