@@ -1,51 +1,47 @@
 /* =====================================================================
- *  TÂCHE 1 - MODÈLE DE DONNÉES
- *  Salle et Reservation sont des struct chaînées par un pointeur
- *  "suivant" : on obtient deux LISTES CHAÎNÉES simples allouées
- *  dynamiquement (malloc) -> pas de limite fixe de salles/réservations.
+ *  MeetSpace - Gestion de réservations de salles de réunion (langage C)
+ *  Serveur HTTP minimal + API JSON + fichiers statiques (HTML/CSS/JS)
+ *
+ *  Compilation : make          Lancement : ./meetspace [port] [hôte]
+ *
+ *  STRUCTURES DE DONNÉES UTILISÉES (résumé par tâche)
+ *   T1 Modèle      : struct + pointeurs, listes chaînées (salles, réservations)
+ *   T2 Réservation : parcours de liste chaînée + test de chevauchement
+ *   T3 Tarifs      : fichier texte de configuration config/tarifs.conf
+ *   T4 Factures    : un fichier texte par facture dans factures/
+ *   T5 Statistiques: arbre binaire de recherche (ABR) + tableau trié (qsort)
+ *   T6 Persistance : fichiers texte data/ (fichiers .txt) (écriture atomique tmp+rename)
+ *   T7 Attente     : FILE (FIFO) implémentée avec une liste chaînée
  * ===================================================================== */
-typedef struct Salle {
-    char   nom[LEN_NOM];
-    int    capacite;
-    double tarif_horaire;
-    char   equipements[LEN_EQ];
-    struct Salle *suivant;
-} Salle;
+#define _GNU_SOURCE
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdarg.h>
+#include <ctype.h>
+#include <time.h>
+#include <errno.h>
+#include <unistd.h>
+#include <signal.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
 
-typedef enum { CONFIRMEE = 0, ANNULEE = 1 } Statut;
+#define LEN_NOM   64
+#define LEN_EQ    160
+#define LEN_DATE  11
+#define TAUX_TVA  0.19
+#define MAX_REQ   65536
 
-typedef struct Reservation {
-    int    id;
-    char   nom_client[LEN_NOM];
-    char   salle[LEN_NOM];
-    char   date[LEN_DATE];        /* AAAA-MM-JJ */
-    int    debut;                 /* minutes depuis minuit */
-    int    fin;
-    int    personnes;
-    double tarif;                 /* tarif_horaire x durée (HT) */
-    Statut statut;
-    struct Reservation *suivant;
-} Reservation;
-
-/* TÂCHE 7 - Entrée de la liste d'attente (maillon de la FILE FIFO) */
-typedef struct Attente {
-    int  id;
-    char nom_client[LEN_NOM];
-    char salle[LEN_NOM];
-    char date[LEN_DATE];
-    int  debut, fin, personnes;
-    struct Attente *suivant;
-} Attente;
-
-typedef struct { Attente *tete, *queue; int taille; } FileAttente;
-
-static Salle       *g_salles = NULL;      /* tête de la liste des salles        */
-static Reservation *g_res = NULL;         /* tête de la liste des réservations  */
-static Reservation *g_res_fin = NULL;     /* queue : ajout en O(1)              */
-static FileAttente  g_attente = { NULL, NULL, 0 };
-static int g_prochain_id = 1, g_prochain_att = 1; 
-
-
+#define DIR_DATA      "data"
+#define DIR_CONFIG    "config"
+#define DIR_FACTURES  "factures"
+#define DIR_WEB       "web"
+#define FICHIER_RES    DIR_DATA "/reservations.txt"
+#define FICHIER_ATT    DIR_DATA "/attente.txt"
+#define FICHIER_TARIFS DIR_CONFIG "/tarifs.conf"
 
 /* =====================================================================
  *  TÂCHE 1 - MODÈLE DE DONNÉES
@@ -93,9 +89,6 @@ static Reservation *g_res = NULL;         /* tête de la liste des réservations
 static Reservation *g_res_fin = NULL;     /* queue : ajout en O(1)              */
 static FileAttente  g_attente = { NULL, NULL, 0 };
 static int g_prochain_id = 1, g_prochain_att = 1;
-
-
-
 
 /* ---------------------------------------------------------------------
  *  Utilitaires : tampon dynamique, texte, dates, heures
@@ -172,11 +165,6 @@ static int date_valide(const char *s) {
     return d <= max;
 }
 
-
-
-
-
-
 /* ---------------------------------------------------------------------
  *  Salles : liste chaînée
  * --------------------------------------------------------------------- */
@@ -202,12 +190,6 @@ static void retirer_salle(const char *nom) {
             free(s); return;
         }
 }
-
-
-
-
-
-
 
 /* =====================================================================
  *  TÂCHE 6 - PERSISTANCE (fichiers texte, champs séparés par '|')
@@ -280,10 +262,6 @@ static void charger_reservations(void) {
     fclose(f);
 }
 
-
-
-
-
 /* =====================================================================
  *  TÂCHE 7 - LISTE D'ATTENTE = FILE (FIFO) en liste chaînée
  *  enfiler : ajout à la QUEUE (O(1)) ; le premier arrivé est servi le premier.
@@ -319,11 +297,6 @@ static void charger_attente(void) {
     fclose(f);
 }
 
-
-
-
-
-
 /* =====================================================================
  *  TÂCHE 4 - FACTURES : un fichier texte par facture (factures/facture_00001.txt)
  * ===================================================================== */
@@ -356,11 +329,6 @@ static void generer_facture(const Reservation *r) {
     fprintf(f, "Merci de votre confiance - MeetSpace\n");
     fclose(f);
 }
-
-
-
-
-
 
 /* =====================================================================
  *  TÂCHE 2 - SYSTÈME DE RÉSERVATION
@@ -438,10 +406,6 @@ static Reservation *trouver_reservation(int id) {
     return NULL;
 }
 
-
-
-
-
 /* =====================================================================
  *  TÂCHE 5 - STATISTIQUES : ARBRE BINAIRE DE RECHERCHE (clé = texte)
  *  Un ABR par axe d'analyse (par salle, par mois). Insertion : si la clé
@@ -485,9 +449,6 @@ static int cmp_populaires(const void *a, const void *b) {
     if (y->nb != x->nb) return y->nb - x->nb;
     return (y->ca > x->ca) - (y->ca < x->ca);
 }
-
-
-
 
 /* =====================================================================
  *  COUCHE HTTP : décodage des paramètres + API JSON
@@ -731,8 +692,6 @@ static int h_stats(Buf *b) {
     buf_puts(b, "]}");
     free(tab); abr_liberer(par_salle); abr_liberer(par_mois); return 200;
 }
-
-
 
 /* =====================================================================
  *  SERVEUR HTTP (sockets POSIX, une connexion à la fois)
