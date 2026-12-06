@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MeetSpace</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#e9eaec, #141517);
+        --card: light-dark(#fff, #1d1f22);
+        --ink: light-dark(#111214, #eceef0);
+        --mute: light-dark(#5d6168, #9aa0a8);
+        --line: light-dark(#d3d5d9, #2d3034);
+        --acc: #ff4f00;
+        --bad: light-dark(#c4281c, #ff7a6b);
+        --blk: light-dark(#111214, #d9dce0);
+      }
+      :root[data-theme="light"] {
+        color-scheme: light;
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font: 16px/1.55 Geist, system-ui, sans-serif;
+        overflow-x: clip;
+      }
+      h1,
+      h2 {
+        margin: 0;
+        line-height: 1.1;
+        font-weight: 600;
+        text-wrap: balance;
+      }
+      h2 {
+        font-size: 22px;
+        margin-bottom: 14px;
+      }
+      .wrap {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 0 max(4vw, 16px);
+      }
+      .num {
+        font-family: "Geist Mono", ui-monospace, monospace;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+      .btn {
+        min-height: 44px;
+        padding: 0 18px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        cursor: pointer;
+        font-weight: 500;
+      }
+      .btn:hover {
+        border-color: var(--ink);
+      }
+      .btn.pri {
+        background: var(--ink);
+        color: var(--bg);
+        border-color: var(--ink);
+      }
+      .btn.acc {
+        background: var(--acc);
+        color: #fff;
+        border-color: var(--acc);
+      }
+      .btn.sm {
+        min-height: 36px;
+        padding: 0 12px;
+        font-size: 14px;
+      }
+      .btn.warn {
+        color: var(--bad);
+      }
+      .btn.armed {
+        background: var(--bad);
+        color: #fff;
+        border-color: var(--bad);
+      }
+      :focus-visible {
+        outline: 2px solid var(--acc);
+        outline-offset: 2px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      header {
+        padding: 22px 0 0;
+      }
+      .top {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px 32px;
+        align-items: end;
+        justify-content: space-between;
+      }
+      h1 {
+        font-size: 32px;
+        letter-spacing: -0.01em;
+      }
+      h1 span {
+        color: var(--acc);
+      }
+      .sub {
+        color: var(--mute);
+        font-size: 15px;
+      }
+      .kpis {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 28px;
+      }
+      .kpi b {
+        display: block;
+        font-size: 22px;
+        font-weight: 500;
+      }
+      .kpi small {
+        color: var(--mute);
+        font-size: 13px;
+      }
+      nav {
+        display: flex;
+        gap: 4px;
+        overflow-x: auto;
+        margin-top: 18px;
+        border-bottom: 1px solid var(--line);
+      }
+      nav button {
+        flex: none;
+        min-height: 44px;
+        padding: 0 16px;
+        border: 0;
+        background: none;
+        cursor: pointer;
+        color: var(--mute);
+        border-bottom: 3px solid transparent;
+        font-weight: 500;
+      }
+      nav .badge:empty {
+        display: none;
+      }
+      nav button[aria-selected="true"] {
+        color: var(--ink);
+        border-bottom-color: var(--acc);
+      }
+      nav .badge {
+        display: inline-block;
+        min-width: 20px;
+        padding: 0 6px;
+        margin-left: 6px;
+        border-radius: 10px;
+        background: var(--acc);
+        color: #fff;
+        font-size: 12px;
+        line-height: 20px;
+      }
+    </style>
+    <header class="wrap">
+      <div class="top">
+        <div>
+          <h1>Meet<span>Space</span></h1>
+          <div class="sub">Réservation de salles de réunion</div>
+        </div>
+        <div class="kpis" id="kpis"></div>
+      </div>
+      <nav id="nav" role="tablist">
+        <button data-act="tab" data-t="reserver" aria-selected="true">
+          Nouvelle réservation
+        </button>
+        <button data-act="tab" data-t="liste">Réservations</button>
+        <button data-act="tab" data-t="attente">
+          Salle d'attente<span class="badge" id="nbAtt"></span>
+        </button>
+        <button data-act="tab" data-t="salles">Salles et tarifs</button>
+        <button data-act="tab" data-t="stats">Statistiques</button>
+      </nav>
+    </header>
+
+    <style>
+      main {
+        padding: 24px 0 48px;
+      }
+      section[hidden] {
+        display: none;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: clamp(16px, 2.4vw, 28px);
+      }
+      .grid2 {
+        display: grid;
+        grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+        gap: 20px;
+      }
+      @media (max-width: 860px) {
+        .grid2 {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      form .row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+        gap: 12px;
+      }
+      label {
+        display: block;
+        font-size: 14px;
+        color: var(--mute);
+        margin-bottom: 12px;
+      }
+      input,
+      select,
+      textarea {
+        display: block;
+        width: 100%;
+        margin-top: 4px;
+        min-height: 44px;
+        padding: 8px 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--bg);
+        font-size: 16px;
+      }
+      .price {
+        font-size: clamp(34px, 5vw, 52px);
+        font-weight: 500;
+        line-height: 1.05;
+        margin: 4px 0 2px;
+      }
+      .meta {
+        color: var(--mute);
+        font-size: 14px;
+      }
+      .ruler {
+        position: relative;
+        height: 64px;
+        margin: 22px 0 30px;
+        border-radius: 6px;
+        background: repeating-linear-gradient(
+          90deg,
+          var(--line) 0 1px,
+          transparent 1px calc(100% / 24)
+        );
+        border: 1px solid var(--line);
+      }
+      .ruler .blk {
+        position: absolute;
+        top: 8px;
+        bottom: 8px;
+        background: var(--blk);
+        border-radius: 4px;
+      }
+      .ruler .ask {
+        position: absolute;
+        top: 2px;
+        bottom: 2px;
+        border: 3px solid var(--acc);
+        border-radius: 6px;
+        background: color-mix(in srgb, var(--acc) 15%, transparent);
+      }
+      .ruler .ask.bad {
+        border-style: dashed;
+      }
+      .ticks {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 100%;
+        height: 20px;
+      }
+      .ticks span {
+        position: absolute;
+        transform: translateX(-50%);
+        font-size: 12px;
+        color: var(--mute);
+        margin-top: 4px;
+      }
+      .occ {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        font-size: 15px;
+      }
+      .occ li {
+        display: flex;
+        gap: 12px;
+        padding: 6px 0;
+        border-top: 1px solid var(--line);
+      }
+      .msg {
+        margin-top: 14px;
+        padding: 14px 16px;
+        border-radius: 8px;
+        border-left: 4px solid var(--ink);
+        background: var(--bg);
+      }
+      .msg.bad {
+        border-color: var(--bad);
+      }
+      .msg.wait {
+        border-color: var(--acc);
+      }
+      .msg:empty {
+        display: none;
+      }
+      .msg .btn {
+        margin: 10px 8px 0 0;
+      }
+      .note {
+        font-size: 13px;
+        color: var(--mute);
+        margin-top: 10px;
+      }
+    </style>
+    <style>
+      .hors {
+        margin: 20px 0 0;
+        padding: 14px 18px;
+        border-radius: 10px;
+        border: 2px solid var(--acc);
+        background: var(--card);
+      }
+      .hors b {
+        display: block;
+      }
+    </style>
+    <div class="wrap">
+      <div class="hors" id="hors" hidden>
+        <b>Le programme MeetSpace ne répond pas.</b>Lancez le programme C
+        (meetspace.exe sous Windows, ./meetspace sous Linux), puis ouvrez
+        <span class="num">http://localhost:8080</span>. Cette page doit être
+        ouverte depuis cette adresse, pas en double-cliquant sur le fichier.
+      </div>
+    </div>
+    <main class="wrap">
+      <section id="reserver">
+        <div class="grid2">
+          <form class="card" id="fres" novalidate>
+            <h2>Réserver un créneau</h2>
+            <label>Salle<select id="rs"></select></label>
+            <label
+              >Nom du client<input
+                id="rc"
+                maxlength="49"
+                autocomplete="off"
+                placeholder="ex. Karim Benali"
+            /></label>
+            <div class="row">
+              <label
+                >Date<input
+                  id="rd"
+                  type="date"
+                  min="2000-01-01"
+                  max="2100-12-31"
+              /></label>
+              <label
+                >Personnes<input id="rp" type="number" min="1" value="2"
+              /></label>
+            </div>
+            <div class="row">
+              <label>Début<input id="rh1" type="time" value="09:00" /></label>
+              <label>Fin<input id="rh2" type="time" value="10:00" /></label>
+            </div>
+            <button class="btn pri" style="width: 100%">
+              Confirmer la réservation
+            </button>
+            <div class="msg" id="msg"></div>
+          </form>
+          <div class="card">
+            <div class="meta" id="pxLabel">Montant</div>
+            <div class="price num" id="px">0,000 DT</div>
+            <div class="meta" id="pxInfo"></div>
+            <div class="ruler" id="ruler"></div>
+            <h2 style="font-size: 17px" id="occT">Créneaux occupés</h2>
+            <ul class="occ" id="occ"></ul>
+          </div>
+        </div>
+      </section>
+
+      <style>
+        table {
+          width: 100%;
+          border-collapse: collapse;
+          font-size: 15px;
+        }
+        th {
+          text-align: left;
+          font-weight: 500;
+          color: var(--mute);
+          font-size: 13px;
+          padding: 8px 10px;
+          border-bottom: 1px solid var(--line);
+        }
+        td {
+          padding: 10px;
+          border-bottom: 1px solid var(--line);
+          vertical-align: middle;
+        }
+        td.r,
+        th.r {
+          text-align: right;
+        }
+        .st {
+          font-size: 13px;
+          padding: 2px 8px;
+          border-radius: 10px;
+          border: 1px solid var(--line);
+          white-space: nowrap;
+        }
+        .st.no {
+          color: var(--mute);
+          text-decoration: line-through;
+        }
+        tr.off td {
+          color: var(--mute);
+        }
+        .acts {
+          display: flex;
+          gap: 6px;
+          flex-wrap: wrap;
+          justify-content: flex-end;
+        }
+        .bar {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 12px;
+          align-items: end;
+          justify-content: space-between;
+          margin-bottom: 14px;
+        }
+        .bar h2 {
+          margin: 0;
+        }
+        .bar input {
+          width: 260px;
+          margin: 0;
+        }
+        .empty {
+          color: var(--mute);
+          padding: 28px 0;
+          text-align: center;
+        }
+        @media (max-width: 600px) {
+          table {
+            font-size: 14px;
+          }
+          .stack thead {
+            display: none;
+          }
+          .stack tr {
+            display: grid;
+            padding-block: 10px;
+            border-bottom: 1px solid var(--line);
+          }
+          .stack td {
+            display: flow-root;
+            border: 0;
+            padding: 3px 0;
+            padding-inline-start: 8em;
+            text-align: start;
+          }
+          .stack td::before {
+            content: attr(data-l);
+            float: inline-start;
+            width: 7.5em;
+            margin-inline-start: -8em;
+            color: var(--mute);
+          }
+          .stack td:empty {
+            display: none;
+          }
+          .acts {
+            justify-content: flex-start;
+          }
+          .bar input {
+            width: 100%;
+          }
+        }
+      </style>
+      <section id="liste" hidden>
+        <div class="card">
+          <div class="bar">
+            <h2>Liste des réservations</h2>
+            <input
+              id="q"
+              type="search"
+              placeholder="Chercher un client, une salle, une date…"
+            />
+          </div>
+          <div id="tRes"></div>
+        </div>
+      </section>
+
+      <section id="attente" hidden>
+        <div class="card">
+          <h2>Salle d'attente</h2>
+          <p class="meta" style="margin-top: -6px">
+            Quand une réservation est annulée, le créneau libéré est donné
+            automatiquement au premier client en attente qui y rentre (premier
+            arrivé, premier servi).
+          </p>
+          <div id="tAtt"></div>
+        </div>
+      </section>
+
+      <section id="salles" hidden>
+        <div class="grid2">
+          <form class="card" id="fsal" novalidate>
+            <h2>Ajouter / modifier une salle</h2>
+            <label
+              >Nom de la salle<input
+                id="sn"
+                maxlength="49"
+                placeholder="Un nom existant modifie la salle"
+            /></label>
+            <div class="row">
+              <label
+                >Capacité<input id="sc" type="number" min="1" value="4"
+              /></label>
+              <label
+                >Tarif horaire (DT)<input
+                  id="st"
+                  type="number"
+                  min="0"
+                  step="0.001"
+                  value="30"
+              /></label>
+            </div>
+            <button class="btn pri" style="width: 100%">
+              Enregistrer la salle
+            </button>
+            <div class="msg" id="smsg"></div>
+          </form>
+          <div class="card">
+            <h2>Salles et tarifs</h2>
+            <div id="tSal"></div>
+          </div>
+        </div>
+      </section>
+
+      <style>
+        .hb {
+          display: grid;
+          grid-template-columns: minmax(0, 10em) minmax(0, 1fr) auto;
+          gap: 6px 12px;
+          align-items: center;
+          margin-bottom: 10px;
+          font-size: 15px;
+        }
+        .hb .tr {
+          height: 14px;
+          background: var(--bg);
+          border-radius: 3px;
+          overflow: hidden;
+        }
+        .hb .tr i {
+          display: block;
+          height: 100%;
+          background: var(--blk);
+        }
+        .hb.top1 .tr i {
+          background: var(--acc);
+        }
+        .grid3 {
+          display: grid;
+          grid-template-columns: repeat(
+            auto-fit,
+            minmax(min(100%, 320px), 1fr)
+          );
+          gap: 20px;
+        }
+        .total {
+          display: flex;
+          justify-content: space-between;
+          border-top: 1px solid var(--line);
+          padding-top: 10px;
+          margin-top: 6px;
+          font-weight: 600;
+        }
+      </style>
+      <section id="stats" hidden>
+        <div class="grid3">
+          <div class="card">
+            <h2>Chiffre d'affaires par salle</h2>
+            <div id="sCA"></div>
+          </div>
+          <div class="card">
+            <h2>Réservations par mois</h2>
+            <div id="sMois"></div>
+          </div>
+          <div class="card">
+            <h2>Salles les plus populaires</h2>
+            <div id="sPop"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <style>
+      .ov {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.45);
+        display: grid;
+        place-items: center;
+        padding: 16px;
+        z-index: 10;
+      }
+      .ov[hidden] {
+        display: none;
+      }
+      .ov .card {
+        width: min(460px, 100%);
+        max-height: 90vh;
+        overflow: auto;
+      }
+      .ov pre {
+        font: 14px/1.5 "Geist Mono", ui-monospace, monospace;
+        background: var(--bg);
+        padding: 16px;
+        border-radius: 8px;
+        overflow-x: auto;
+        margin: 0 0 14px;
+      }
+      .toast {
+        position: fixed;
+        left: 50%;
+        bottom: 20px;
+        transform: translateX(-50%);
+        max-width: min(560px, 92vw);
+        background: var(--ink);
+        color: var(--bg);
+        padding: 12px 18px;
+        border-radius: 10px;
+        z-index: 20;
+        font-size: 15px;
+        transition: opacity 0.25s;
+      }
+      .toast[hidden] {
+        display: none;
+      }
+    </style>
+    <div class="ov" id="ov" hidden>
+      <div class="card">
+        <pre id="fact"></pre>
+        <div class="acts" style="justify-content: flex-start">
+          <button class="btn sm" data-act="copyfact">Copier</button
+          ><button class="btn sm pri" data-act="closefact">Fermer</button>
+        </div>
+      </div>
+    </div>
+    <div class="toast" id="toast" hidden></div>
+
+    <script>
+      {
+        /* L'interface ne calcule rien de définitif : chaque action est envoyée au programme C,
+   qui vérifie, enregistre dans les fichiers et renvoie le nouvel état. */
+        const $ = (id) => document.getElementById(id);
+        const esc = (s) =>
+          String(s).replace(
+            /[&<>"']/g,
+            (c) =>
+              ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;",
+              }[c])
+          );
+        const hm = (m) =>
+          String(Math.floor(m / 60)).padStart(2, "0") +
+          ":" +
+          String(m % 60).padStart(2, "0");
+        const toMin = (t) => {
+          const p = /^(\d{1,2}):(\d{2})/.exec(t || "");
+          return p ? +p[1] * 60 + +p[2] : NaN;
+        };
+        const today = (o = 0) => {
+          const d = new Date();
+          d.setDate(d.getDate() + o);
+          return (
+            d.getFullYear() +
+            "-" +
+            String(d.getMonth() + 1).padStart(2, "0") +
+            "-" +
+            String(d.getDate()).padStart(2, "0")
+          );
+        };
+
+        let S = {
+            devise: "DT",
+            salles: [],
+            reservations: [],
+            attente: [],
+            stats: null,
+          },
+          pending = null,
+          toastT;
+        const money = (v) =>
+          (+v).toLocaleString("fr-FR", {
+            minimumFractionDigits: 3,
+            maximumFractionDigits: 3,
+          }) +
+          " " +
+          S.devise;
+
+        /* ---------- dialogue avec le programme C ---------- */
+        async function api(chemin, params) {
+          const opt = params
+            ? {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/x-www-form-urlencoded",
+                },
+                body: new URLSearchParams(params).toString(),
+              }
+            : { cache: "no-store" };
+          const r = await fetch(chemin, opt);
+          return r.json();
+        }
+        async function rafraichir() {
+          try {
+            S = await api("/api/etat");
+            $("hors").hidden = true;
+          } catch (e) {
+            $("hors").hidden = false;
+          }
+          renderAll();
+        }
+        function horsLigne() {
+          $("hors").hidden = false;
+          toast("Le programme MeetSpace ne répond pas.");
+        }
+
+        /* aperçu seulement : le programme C refait la vérification */
+        const conflit = (salle, date, d, f) =>
+          S.reservations.find(
+            (r) =>
+              r.statut === 1 &&
+              r.salle === salle &&
+              r.date === date &&
+              d < r.fin &&
+              f > r.debut
+          );
+
+        /* ---------- affichage ---------- */
+        function toast(t) {
+          const e = $("toast");
+          e.textContent = t;
+          e.hidden = false;
+          clearTimeout(toastT);
+          toastT = setTimeout(() => (e.hidden = true), 6000);
+        }
+        function msg(el, cls, html) {
+          const e = $(el);
+          e.className = "msg " + cls;
+          e.innerHTML = html;
+        }
+
+        function renderKpis() {
+          const ok = S.reservations.filter((r) => r.statut === 1).length;
+          $(
+            "kpis"
+          ).innerHTML = `<div class="kpi"><b class="num">${ok}</b><small>réservations confirmées</small></div><div class="kpi"><b class="num">${
+            S.attente.length
+          }</b><small>en salle d'attente</small></div><div class="kpi"><b class="num">${esc(
+            money(S.stats ? S.stats.total : 0)
+          )}</b><small>chiffre d'affaires</small></div>`;
+          $("nbAtt").textContent = S.attente.length || "";
+          $("nbAtt").hidden = !S.attente.length;
+        }
+        function renderSelect() {
+          const v = $("rs").value;
+          $("rs").innerHTML = S.salles
+            .map(
+              (s) =>
+                `<option value="${esc(s.nom)}">${esc(s.nom)} · ${
+                  s.capacite
+                } pers. · ${esc(money(s.tarif))}/h</option>`
+            )
+            .join("");
+          if (S.salles.some((s) => s.nom === v)) $("rs").value = v;
+        }
+        function renderPreview() {
+          const s = S.salles.find((x) => x.nom === $("rs").value),
+            date = $("rd").value,
+            d = toMin($("rh1").value),
+            f = toMin($("rh2").value),
+            p = +$("rp").value;
+          if (!s) {
+            $("px").textContent = "—";
+            $("pxInfo").textContent = "";
+            $("ruler").innerHTML = "";
+            $("occ").innerHTML = "";
+            return;
+          }
+          const okH = !isNaN(d) && !isNaN(f) && f > d,
+            du = okH ? f - d : 0;
+          $("px").textContent = money(okH ? (s.tarif * du) / 60 : 0);
+          $("pxInfo").textContent = okH
+            ? `${Math.floor(du / 60)} h ${String(du % 60).padStart(
+                2,
+                "0"
+              )} × ${money(s.tarif)}/h` +
+              (p > s.capacite ? ` · capacité dépassée (${s.capacite} max)` : "")
+            : "L'heure de fin doit être après l'heure de début.";
+          const occ = S.reservations
+            .filter(
+              (r) => r.statut === 1 && r.salle === s.nom && r.date === date
+            )
+            .sort((a, b) => a.debut - b.debut);
+          const att = S.attente.filter(
+            (a) => a.salle === s.nom && a.date === date
+          );
+          const pc = (m) => ((m / 1440) * 100).toFixed(3) + "%";
+          let h = occ
+            .map(
+              (r) =>
+                `<div class="blk" style="left:${pc(r.debut)};width:${pc(
+                  r.fin - r.debut
+                )}" title="${esc(r.client)}"></div>`
+            )
+            .join("");
+          if (okH)
+            h += `<div class="ask${
+              conflit(s.nom, date, d, f) ? " bad" : ""
+            }" style="left:${pc(d)};width:${pc(f - d)}"></div>`;
+          h +=
+            '<div class="ticks">' +
+            [0, 3, 6, 9, 12, 15, 18, 21, 24]
+              .map(
+                (t) =>
+                  `<span style="left:${(t / 24) * 100}%">${String(t).padStart(
+                    2,
+                    "0"
+                  )}h</span>`
+              )
+              .join("") +
+            "</div>";
+          $("ruler").innerHTML = h;
+          $("occT").textContent = `Créneaux occupés — ${s.nom}, ${
+            date || "date non choisie"
+          }`;
+          $("occ").innerHTML =
+            (occ.length
+              ? occ
+                  .map(
+                    (r) =>
+                      `<li><span class="num">${hm(r.debut)}–${hm(
+                        r.fin
+                      )}</span><span>${esc(r.client)} · ${
+                        r.pers
+                      } pers.</span></li>`
+                  )
+                  .join("")
+              : '<li class="meta">Aucune réservation : la salle est libre toute la journée.</li>') +
+            (att.length
+              ? `<li class="meta">${att.length} client(s) en salle d'attente pour cette salle ce jour-là.</li>`
+              : "");
+        }
+        function renderListe() {
+          const q = $("q").value.trim().toLowerCase();
+          const rows = S.reservations.filter(
+            (r) =>
+              !q ||
+              [r.client, r.salle, r.date, String(r.id)].some((x) =>
+                x.toLowerCase().includes(q)
+              )
+          );
+          $("tRes").innerHTML = !S.reservations.length
+            ? '<div class="empty">Aucune réservation.</div>'
+            : !rows.length
+            ? '<div class="empty">Aucun résultat.</div>'
+            : `<table class="stack"><thead><tr><th>ID</th><th>Client</th><th>Salle</th><th>Date</th><th>Horaire</th><th class="r">Pers</th><th class="r">Montant</th><th>Statut</th><th></th></tr></thead><tbody>` +
+              rows
+                .map(
+                  (r) =>
+                    `<tr class="${r.statut ? "" : "off"}"><td class="num">${
+                      r.id
+                    }</td><td>${esc(r.client)}</td><td>${esc(
+                      r.salle
+                    )}</td><td class="num">${esc(
+                      r.date
+                    )}</td><td class="num">${hm(r.debut)}–${hm(
+                      r.fin
+                    )}</td><td class="r num">${
+                      r.pers
+                    }</td><td class="r num">${esc(
+                      money(r.tarif)
+                    )}</td><td><span class="st ${r.statut ? "" : "no"}">${
+                      r.statut ? "confirmée" : "annulée"
+                    }</span></td><td><div class="acts">${
+                      r.statut
+                        ? `<button class="btn sm" data-act="fact" data-id="${r.id}">Facture</button><button class="btn sm warn" data-act="cancel" data-id="${r.id}">Annuler</button>`
+                        : ""
+                    }</div></td></tr>`
+                )
+                .join("") +
+              "</tbody></table>";
+        }
+        function renderAttente() {
+          $("tAtt").innerHTML = !S.attente.length
+            ? '<div class="empty">La salle d\'attente est vide.</div>'
+            : `<table class="stack"><thead><tr><th>N°</th><th>Client</th><th>Salle</th><th>Date</th><th>Horaire</th><th class="r">Pers</th><th>Position</th><th></th></tr></thead><tbody>` +
+              S.attente
+                .map((a, i) => {
+                  const pos = S.attente
+                    .slice(0, i + 1)
+                    .filter(
+                      (x) => x.salle === a.salle && x.date === a.date
+                    ).length;
+                  return `<tr><td class="num">${a.numero}</td><td>${esc(
+                    a.client
+                  )}</td><td>${esc(a.salle)}</td><td class="num">${esc(
+                    a.date
+                  )}</td><td class="num">${hm(a.debut)}–${hm(
+                    a.fin
+                  )}</td><td class="r num">${a.pers}</td><td>${pos}<sup>${
+                    pos === 1 ? "er" : "e"
+                  }</sup></td><td><div class="acts"><button class="btn sm warn" data-act="unwait" data-id="${
+                    a.numero
+                  }">Retirer</button></div></td></tr>`;
+                })
+                .join("") +
+              "</tbody></table>";
+        }
+        function renderSalles() {
+          $("tSal").innerHTML = !S.salles.length
+            ? '<div class="empty">Aucune salle.</div>'
+            : `<table class="stack"><thead><tr><th>N°</th><th>Nom</th><th class="r">Capacité</th><th class="r">Tarif/heure</th><th></th></tr></thead><tbody>` +
+              S.salles
+                .map(
+                  (s, i) =>
+                    `<tr><td class="num">${i + 1}</td><td>${esc(
+                      s.nom
+                    )}</td><td class="r num">${
+                      s.capacite
+                    }</td><td class="r num">${esc(
+                      money(s.tarif)
+                    )}</td><td><div class="acts"><button class="btn sm" data-act="editsalle" data-id="${i}">Modifier</button></div></td></tr>`
+                )
+                .join("") +
+              "</tbody></table>";
+        }
+        function renderStats() {
+          const st = S.stats;
+          if (!st) return;
+          const bar = (lab, w, val, top) =>
+            `<div class="hb${top ? " top1" : ""}"><span>${esc(
+              lab
+            )}</span><div class="tr"><i style="width:${w}%"></i></div><span class="num">${esc(
+              val
+            )}</span></div>`;
+          const maxCa = Math.max(1, ...st.salles.map((p) => p.ca)),
+            maxN = Math.max(1, ...st.salles.map((p) => p.n)),
+            maxM = Math.max(1, ...st.mois.map((m) => m.n));
+          $("sCA").innerHTML =
+            st.salles
+              .map((p) => bar(p.nom, (p.ca / maxCa) * 100, money(p.ca)))
+              .join("") +
+            `<div class="total"><span>Total</span><span class="num">${esc(
+              money(st.total)
+            )}</span></div>`;
+          $("sMois").innerHTML = st.mois.length
+            ? st.mois
+                .map((m) => bar(m.mois, (m.n / maxM) * 100, m.n + " rés."))
+                .join("")
+            : '<div class="empty">(aucune)</div>';
+          $("sPop").innerHTML =
+            st.populaires
+              .map((idx, i) => {
+                const p = st.salles[idx];
+                return bar(
+                  i + 1 + ". " + p.nom,
+                  (p.n / maxN) * 100,
+                  p.n + " rés.",
+                  i === 0 && p.n > 0
+                );
+              })
+              .join("") +
+            `<div class="total"><span>Confirmées · en attente</span><span class="num">${st.confirmees} · ${S.attente.length}</span></div>`;
+        }
+        function renderAll() {
+          renderKpis();
+          renderSelect();
+          renderPreview();
+          renderListe();
+          renderAttente();
+          renderSalles();
+          renderStats();
+        }
+
+        /* ---------- actions ---------- */
+        $("fres").addEventListener("submit", async (e) => {
+          e.preventDefault();
+          pending = null;
+          const p = {
+            salle: $("rs").value,
+            client: $("rc").value,
+            date: $("rd").value,
+            debut: $("rh1").value,
+            fin: $("rh2").value,
+            pers: $("rp").value,
+          };
+          let r;
+          try {
+            r = await api("/api/reserver", p);
+          } catch (x) {
+            return horsLigne();
+          }
+          if (r.ok) {
+            $("rc").value = "";
+            msg(
+              "msg",
+              "",
+              `<b>${esc(
+                r.message
+              )}</b><br><button type="button" class="btn sm" data-act="fact" data-id="${
+                r.id
+              }">Voir la facture</button>`
+            );
+          } else if (r.code === "conflit") {
+            pending = p;
+            msg(
+              "msg",
+              "bad",
+              `<b>Refusé.</b> ${esc(
+                r.message
+              )}<br><button type="button" class="btn sm acc" data-act="wait">Placer ${esc(
+                p.client.trim()
+              )} en salle d'attente</button>`
+            );
+          } else
+            msg(
+              "msg",
+              "bad",
+              (r.code === "capacite" ? "<b>Refusé.</b> " : "") + esc(r.message)
+            );
+          rafraichir();
+        });
+        $("fsal").addEventListener("submit", async (e) => {
+          e.preventDefault();
+          let r;
+          try {
+            r = await api("/api/salle", {
+              nom: $("sn").value,
+              capacite: $("sc").value,
+              tarif: $("st").value,
+            });
+          } catch (x) {
+            return horsLigne();
+          }
+          msg("smsg", r.ok ? "" : "bad", esc(r.message));
+          if (r.ok) $("fsal").reset();
+          rafraichir();
+        });
+        ["rs", "rd", "rh1", "rh2", "rp"].forEach((id) =>
+          $(id).addEventListener("input", renderPreview)
+        );
+        $("q").addEventListener("input", renderListe);
+
+        function arm(b, label, go) {
+          /* deuxième clic pour confirmer */
+          if (b.classList.contains("armed")) return go();
+          const old = b.textContent;
+          b.classList.add("armed");
+          b.textContent = label;
+          setTimeout(() => {
+            b.classList.remove("armed");
+            b.textContent = old;
+          }, 3000);
+        }
+        function showTab(t) {
+          document
+            .querySelectorAll("main > section")
+            .forEach((s) => (s.hidden = s.id !== t));
+          document
+            .querySelectorAll("#nav button")
+            .forEach((b) => b.setAttribute("aria-selected", b.dataset.t === t));
+        }
+        async function action(chemin, params) {
+          let r;
+          try {
+            r = await api(chemin, params);
+          } catch (x) {
+            return horsLigne();
+          }
+          toast(r.message);
+          rafraichir();
+        }
+        document.addEventListener("click", async (e) => {
+          const b = e.target.closest("[data-act]");
+          if (!b) return;
+          const a = b.dataset.act,
+            id = +b.dataset.id;
+          if (a === "tab") showTab(b.dataset.t);
+          else if (a === "fact") {
+            try {
+              const rep = await fetch("/api/facture?id=" + id, {
+                cache: "no-store",
+              });
+              $("fact").textContent = await rep.text();
+              $("ov").hidden = false;
+            } catch (x) {
+              horsLigne();
+            }
+          } else if (a === "closefact") $("ov").hidden = true;
+          else if (a === "copyfact")
+            navigator.clipboard.writeText($("fact").textContent).then(
+              () => toast("Facture copiée."),
+              () => toast("Copie refusée par le navigateur.")
+            );
+          else if (a === "wait" && pending) {
+            let r;
+            try {
+              r = await api("/api/attente", pending);
+            } catch (x) {
+              return horsLigne();
+            }
+            pending = null;
+            msg("msg", r.ok ? "wait" : "bad", esc(r.message));
+            rafraichir();
+          } else if (a === "cancel")
+            arm(b, "Confirmer ?", () => action("/api/annuler", { id }));
+          else if (a === "unwait")
+            arm(b, "Confirmer ?", () =>
+              action("/api/attente/retirer", { numero: id })
+            );
+          else if (a === "editsalle") {
+            const s = S.salles[id];
+            $("sn").value = s.nom;
+            $("sc").value = s.capacite;
+            $("st").value = s.tarif;
+            $("sn").focus();
+          }
+        });
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") $("ov").hidden = true;
+        });
+        $("ov").addEventListener("click", (e) => {
+          if (e.target === $("ov")) $("ov").hidden = true;
+        });
+        window.addEventListener("focus", rafraichir);
+
+        $("rd").value = today(1);
+        rafraichir();
+      }
+    </script>
+  </body>
+</html>
